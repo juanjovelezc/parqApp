@@ -15,14 +15,19 @@ Aplicación completa para administrar parqueaderos de autos y motos, con notific
 
 - Autenticación con email + contraseña (Supabase Auth)
 - **Login biométrico (FaceID / TouchID / huella)** en la app móvil
+- **Dos roles**:
+  - **Admin** (quien se registra): gestiona el parqueadero, tarifas, equipo y ve estadísticas
+  - **Operador** (creado por el admin): solo registra entradas y salidas
 - Registro de parqueadero: nombre, dirección, horarios, teléfono
 - Tarifas configurables por hora y por día, separadas para autos y motos
 - Registro de entrada con placa + celular del cliente
 - **Notificación automática por WhatsApp** al ingreso y a la salida
 - Cálculo automático del valor a cobrar al salir
 - Dashboard con vehículos actualmente dentro del parqueadero
+- **Dashboards de estadísticas** día a día (30 días), mes a mes (12 meses) y año a año (5 años) con gráficos
 - Historial de movimientos
-- **Seguridad multi-tenant con Row Level Security (RLS)** — cada operador solo ve sus datos
+- **Gestión de equipo**: el admin crea/elimina operadores sin salir de la app
+- **Seguridad multi-tenant con Row Level Security (RLS)** — cada parqueadero está aislado y los operadores no pueden hacer nada que no sea entrada/salida
 - Diseñado para escalar horizontalmente (sin estado, edge functions, índices apropiados)
 
 ## Setup rápido

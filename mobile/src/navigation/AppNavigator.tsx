@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -10,8 +10,10 @@ import VehicleEntryScreen from '@/screens/VehicleEntryScreen';
 import VehicleExitScreen from '@/screens/VehicleExitScreen';
 import HistoryScreen from '@/screens/HistoryScreen';
 import SettingsScreen from '@/screens/SettingsScreen';
+import StatsScreen from '@/screens/StatsScreen';
+import TeamScreen from '@/screens/TeamScreen';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { useMembership } from '@/contexts/MembershipContext';
 import { colors } from '@/theme/colors';
 
 const Stack = createNativeStackNavigator();
@@ -30,33 +32,18 @@ const theme = {
 };
 
 export default function AppNavigator() {
-  const { user, loading } = useAuth();
-  const [hasParking, setHasParking] = useState<boolean | null>(null);
+  const { user, loading: authLoading } = useAuth();
+  const { membership, loading: memLoading, refresh } = useMembership();
 
-  useEffect(() => {
-    if (!user) {
-      setHasParking(null);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const { count } = await supabase
-        .from('parking_lots')
-        .select('id', { count: 'exact', head: true });
-      if (!cancelled) setHasParking((count ?? 0) > 0);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  if (loading || (user && hasParking === null)) {
+  if (authLoading || (user && memLoading)) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.primary} size="large" />
       </View>
     );
   }
+
+  const isAdmin = membership?.role === 'admin';
 
   return (
     <NavigationContainer theme={theme}>
@@ -66,22 +53,24 @@ export default function AppNavigator() {
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="SignUp" component={SignUpScreen} />
           </>
-        ) : !hasParking ? (
+        ) : !membership ? (
+          // Recién registrado → crea su parqueadero (queda como admin)
           <Stack.Screen name="ParkingSetup">
-            {(props) => (
-              <ParkingSetupScreen {...props} onCreated={() => setHasParking(true)} />
-            )}
+            {(props) => <ParkingSetupScreen {...props} onCreated={refresh} />}
           </Stack.Screen>
         ) : (
           <>
             <Stack.Screen name="Dashboard" component={DashboardScreen} />
             <Stack.Screen name="VehicleEntry" component={VehicleEntryScreen} />
             <Stack.Screen name="VehicleExit" component={VehicleExitScreen} />
-            <Stack.Screen name="History" component={HistoryScreen} />
             <Stack.Screen name="Settings" component={SettingsScreen} />
-            <Stack.Screen name="ParkingSetup">
-              {(props) => <ParkingSetupScreen {...props} onCreated={() => props.navigation.goBack()} />}
-            </Stack.Screen>
+            {isAdmin ? (
+              <>
+                <Stack.Screen name="History" component={HistoryScreen} />
+                <Stack.Screen name="Stats" component={StatsScreen} />
+                <Stack.Screen name="Team" component={TeamScreen} />
+              </>
+            ) : null}
           </>
         )}
       </Stack.Navigator>

@@ -1,22 +1,20 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
+import { getCurrentMembership } from '@/lib/membership';
 import { DashboardClient } from './DashboardClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
-
-  const { data: lots } = await supabase
-    .from('parking_lots')
-    .select('id,name,currency')
-    .order('created_at')
-    .limit(1);
-
-  if (!lots || lots.length === 0) {
+  const membership = await getCurrentMembership();
+  if (!membership) {
+    // El admin que aún no creó parqueadero pasa por setup.
+    // Un usuario sin membresía cae aquí solo si fue creado pero nadie lo
+    // asignó (no debería pasar via flujo normal).
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) redirect('/login');
     return (
       <main className="min-h-screen flex items-center justify-center p-6">
         <div className="card max-w-md text-center space-y-4">
@@ -30,7 +28,8 @@ export default async function DashboardPage() {
     );
   }
 
-  const lot = lots[0];
+  const { parkingLot: lot, role } = membership;
+  const supabase = createClient();
 
   const [{ data: inside }, { data: today }] = await Promise.all([
     supabase
@@ -39,11 +38,13 @@ export default async function DashboardPage() {
       .eq('parking_lot_id', lot.id)
       .eq('status', 'inside')
       .order('entry_time', { ascending: false }),
-    supabase
-      .from('vehicle_logs')
-      .select('amount_charged,status')
-      .eq('parking_lot_id', lot.id)
-      .gte('entry_time', new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
+    role === 'admin'
+      ? supabase
+          .from('vehicle_logs')
+          .select('amount_charged,status')
+          .eq('parking_lot_id', lot.id)
+          .gte('entry_time', new Date(new Date().setHours(0, 0, 0, 0)).toISOString())
+      : Promise.resolve({ data: [] as any[] }),
   ]);
 
   const completed = (today ?? []).filter((r) => r.status === 'completed');
@@ -52,6 +53,7 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       lot={lot}
+      role={role}
       initialInside={inside ?? []}
       todayCount={today?.length ?? 0}
       todayRevenue={todayRevenue}

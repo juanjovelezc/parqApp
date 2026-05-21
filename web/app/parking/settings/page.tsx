@@ -1,20 +1,21 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
+import { getCurrentMembership } from '@/lib/membership';
 import { SettingsClient } from './SettingsClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ParkingSettingsPage() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  const membership = await getCurrentMembership();
+  if (!membership) redirect('/login');
+  if (membership.role !== 'admin') redirect('/dashboard');
 
+  const supabase = createClient();
   const { data: lot } = await supabase
     .from('parking_lots')
     .select('*')
-    .order('created_at')
-    .limit(1)
+    .eq('id', membership.parkingLot.id)
     .single();
   if (!lot) redirect('/parking/setup');
 

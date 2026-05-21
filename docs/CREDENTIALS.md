@@ -16,7 +16,18 @@ En cada app:
 - `web/.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `mobile/.env`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 
-## 2. WhatsApp Cloud API — Meta (obligatorio para las notificaciones)
+## 2. Supabase service role (obligatorio para crear operadores)
+
+La función `create-operator` necesita el service-role key para crear cuentas vía Auth Admin API.
+
+```bash
+supabase secrets set SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
+# (también ya están disponibles automáticamente SUPABASE_URL y SUPABASE_ANON_KEY)
+```
+
+Esta key **nunca** debe vivir en el cliente. Solo en `supabase secrets`.
+
+## 3. WhatsApp Cloud API — Meta (obligatorio para las notificaciones)
 
 En https://developers.facebook.com → crea una App → agrega producto "WhatsApp":
 
@@ -36,6 +47,8 @@ supabase secrets set WHATSAPP_PHONE_NUMBER_ID=1234567890
 - En modo "Desarrollo" de Meta solo puedes enviar a números registrados como testers.
 - En producción, en los primeros envíos a un cliente que no te haya escrito, **debes** usar una *plantilla* aprobada. Si el cliente ya escribió a tu número en las últimas 24 h, puedes enviar texto libre como hacemos hoy.
 - Para escalar, registra una plantilla de tipo `UTILITY` llamada `parking_entry` y `parking_exit` y reemplaza el `text` por `template` en `supabase/functions/send-whatsapp/index.ts`.
+
+Y renumera el resto:
 
 ### Alternativa: Twilio WhatsApp
 

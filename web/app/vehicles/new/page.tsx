@@ -19,12 +19,17 @@ export default function NewVehiclePage() {
   useEffect(() => {
     (async () => {
       const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
       const { data } = await supabase
-        .from('parking_lots')
-        .select('id,name')
+        .from('parking_lot_members')
+        .select('parking_lots ( id, name )')
+        .eq('user_id', user.id)
         .order('created_at')
-        .limit(1);
-      if (data && data[0]) setParkingLot(data[0]);
+        .limit(1)
+        .maybeSingle();
+      const lot: any = Array.isArray(data?.parking_lots) ? data?.parking_lots[0] : data?.parking_lots;
+      if (lot) setParkingLot({ id: lot.id, name: lot.name });
     })();
   }, []);
 

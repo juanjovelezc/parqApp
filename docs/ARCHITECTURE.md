@@ -27,7 +27,9 @@
               │  ┌─────────────────┐    │
               │  │  Edge Functions │    │
               │  │  send-whatsapp  │────┼──► WhatsApp Cloud API
-              │  └─────────────────┘    │       (Meta)
+              │  │  create-operator│    │       (Meta)
+              │  │  delete-operator│    │
+              │  └─────────────────┘    │
               └─────────────────────────┘
 ```
 
@@ -53,12 +55,20 @@
 - **Validación**: placas, teléfonos y montos se sanean antes de insertar.
 - **Concurrencia**: el índice único parcial sobre `(parking_lot_id, license_plate) WHERE status='inside'` impide registrar dos veces el mismo vehículo si dos operarios lo intentan al mismo tiempo.
 
+## Modelo de roles (migración 002)
+
+```
+parking_lot_members
+├── parking_lot_id (FK)
+├── user_id (FK)
+└── role: 'admin' | 'operator'
+```
+
+- El usuario que crea el parqueadero queda automáticamente como `admin` (trigger `on_parking_lot_created`).
+- El admin crea operadores vía Edge Function `create-operator` (requiere service_role).
+- Cualquier miembro puede ver el parqueadero y registrar entradas/salidas.
+- Solo el admin puede editar tarifas, editar el parqueadero, ver historial completo, ver estadísticas y gestionar el equipo. Las RLS lo enforcen a nivel de Postgres (no se puede bypassear desde el cliente).
+
 ## Crecer a la siguiente etapa
-
-Cuando un solo parqueadero quiera tener varios cobradores:
-
-1. Crear tabla `parking_lot_members(parking_lot_id, user_id, role)`.
-2. Cambiar las políticas RLS de `parking_lots`, `rates`, `vehicle_logs` para que `auth.uid()` también pueda venir vía `parking_lot_members`.
-3. El resto del código no cambia.
 
 Cuando se quiera reservar puestos en línea, agregar una tabla `bookings` con su propia política y un endpoint público para clientes (vista anónima `available_slots`).

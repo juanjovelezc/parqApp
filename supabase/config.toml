@@ -22,3 +22,9 @@ enable_confirmations = false
 
 [functions.send-whatsapp]
 verify_jwt = true
+
+[functions.create-operator]
+verify_jwt = true
+
+[functions.delete-operator]
+verify_jwt = true

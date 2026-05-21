@@ -11,18 +11,24 @@
 
 ## 2. Crear el esquema
 
-Abre el **SQL Editor** del proyecto y pega todo el contenido de:
+Abre el **SQL Editor** del proyecto y ejecuta **EN ORDEN**:
 
-```
-supabase/migrations/001_initial_schema.sql
-```
+1. `supabase/migrations/001_initial_schema.sql`
+2. `supabase/migrations/002_roles_and_stats.sql`
 
-Y ejecútalo. Esto crea:
+La 001 crea:
 - Tablas: `profiles`, `parking_lots`, `rates`, `vehicle_logs`
 - Función `calculate_charge` (cobro automático)
 - Vista `vehicles_inside`
 - Triggers de `updated_at` y de creación de perfil
 - **Row Level Security** habilitado en todas las tablas
+
+La 002 agrega:
+- Tabla `parking_lot_members` con roles `admin` / `operator`
+- El creador del parqueadero queda automáticamente como `admin` (trigger)
+- Helpers `is_lot_member()`, `is_lot_admin()`, `current_lot_role()`
+- RLS reescritas: cualquier miembro puede registrar entradas/salidas, solo el admin edita tarifas, parqueadero o ve estadísticas
+- Funciones `stats_daily`, `stats_monthly`, `stats_yearly`
 
 ## 3. Configurar Auth
 
@@ -56,8 +62,11 @@ cd supabase
 supabase login
 supabase link --project-ref <tu-project-ref>
 supabase functions deploy send-whatsapp
+supabase functions deploy create-operator
+supabase functions deploy delete-operator
 supabase secrets set WHATSAPP_ACCESS_TOKEN=EAAxxxxxxxx
 supabase secrets set WHATSAPP_PHONE_NUMBER_ID=1234567890
+supabase secrets set SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
 ```
 
 Verifica:

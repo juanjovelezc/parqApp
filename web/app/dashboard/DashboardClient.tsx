@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase-browser';
 import { formatDuration, formatMoney } from '@/lib/format';
+import type { Role } from '@/lib/membership';
 
 interface VehicleInside {
   id: string;
@@ -16,15 +17,17 @@ interface VehicleInside {
 
 interface Props {
   lot: { id: string; name: string; currency: string };
+  role: Role;
   initialInside: VehicleInside[];
   todayCount: number;
   todayRevenue: number;
 }
 
-export function DashboardClient({ lot, initialInside, todayCount, todayRevenue }: Props) {
+export function DashboardClient({ lot, role, initialInside, todayCount, todayRevenue }: Props) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<VehicleInside[]>(initialInside);
   const [now, setNow] = useState(Date.now());
+  const isAdmin = role === 'admin';
 
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now()), 30_000);
@@ -66,15 +69,34 @@ export function DashboardClient({ lot, initialInside, todayCount, todayRevenue }
   return (
     <main className="min-h-screen">
       <header className="border-b border-border bg-bg/80 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div>
-            <div className="text-xs text-slate-500 uppercase tracking-wider">Parqueadero</div>
-            <div className="text-xl font-bold">{lot.name}</div>
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-xs text-slate-500 uppercase tracking-wider flex items-center gap-2">
+              Parqueadero
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  isAdmin ? 'bg-primary/20 text-primary-light' : 'bg-slate-700 text-slate-300'
+                }`}
+              >
+                {isAdmin ? 'ADMIN' : 'OPERADOR'}
+              </span>
+            </div>
+            <div className="text-xl font-bold truncate">{lot.name}</div>
           </div>
-          <div className="flex items-center gap-2">
-            <Link href="/parking/settings" className="btn-secondary text-sm">
-              Ajustes
-            </Link>
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {isAdmin ? (
+              <>
+                <Link href="/stats" className="btn-secondary text-sm">
+                  📊 Estadísticas
+                </Link>
+                <Link href="/team" className="btn-secondary text-sm">
+                  👥 Equipo
+                </Link>
+                <Link href="/parking/settings" className="btn-secondary text-sm">
+                  ⚙ Ajustes
+                </Link>
+              </>
+            ) : null}
             <button onClick={signOut} className="btn-secondary text-sm">
               Salir
             </button>
@@ -83,23 +105,29 @@ export function DashboardClient({ lot, initialInside, todayCount, todayRevenue }
       </header>
 
       <div className="max-w-6xl mx-auto p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className={`grid grid-cols-2 ${isAdmin ? 'md:grid-cols-4' : ''} gap-4`}>
           <StatCard icon="🚗" value={counts.cars} label="Autos dentro" color="text-car" />
           <StatCard icon="🏍️" value={counts.motos} label="Motos dentro" color="text-moto" />
-          <StatCard value={todayCount} label="Movimientos hoy" />
-          <StatCard
-            value={formatMoney(todayRevenue, lot.currency)}
-            label="Ingresos de hoy"
-            small
-          />
+          {isAdmin ? (
+            <>
+              <StatCard value={todayCount} label="Movimientos hoy" />
+              <StatCard
+                value={formatMoney(todayRevenue, lot.currency)}
+                label="Ingresos de hoy"
+                small
+              />
+            </>
+          ) : null}
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-xl font-bold">Adentro ahora</h2>
           <div className="flex gap-2">
-            <Link href="/vehicles/history" className="btn-secondary text-sm">
-              Historial
-            </Link>
+            {isAdmin ? (
+              <Link href="/vehicles/history" className="btn-secondary text-sm">
+                Historial
+              </Link>
+            ) : null}
             <Link href="/vehicles/new" className="btn-primary text-sm">
               + Registrar entrada
             </Link>

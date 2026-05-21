@@ -1,22 +1,18 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
+import { getCurrentMembership } from '@/lib/membership';
 import { formatDateTime, formatDuration, formatMoney } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HistoryPage() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  const membership = await getCurrentMembership();
+  if (!membership) redirect('/login');
+  if (membership.role !== 'admin') redirect('/dashboard');
 
-  const { data: lot } = await supabase
-    .from('parking_lots')
-    .select('id,currency')
-    .order('created_at')
-    .limit(1)
-    .single();
-  if (!lot) redirect('/parking/setup');
+  const supabase = createClient();
+  const lot = membership.parkingLot;
 
   const { data: logs } = await supabase
     .from('vehicle_logs')

@@ -30,6 +30,15 @@ export default function ParkingSetupPage() {
       router.push('/login');
       return;
     }
+    // Si ya pertenece a algún parqueadero como operador, no debería crear uno nuevo
+    const { count } = await supabase
+      .from('parking_lot_members')
+      .select('parking_lot_id', { count: 'exact', head: true });
+    if ((count ?? 0) > 0) {
+      setLoading(false);
+      router.push('/dashboard');
+      return;
+    }
 
     const schedule = Object.fromEntries(
       ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map((d) => [
