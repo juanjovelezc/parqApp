@@ -1,11 +1,14 @@
 // =============================================================================
-// Edge Function: send-whatsapp
-// Envía un mensaje de WhatsApp al cliente usando la WhatsApp Cloud API (Meta).
-// Se invoca desde la app cuando se registra entrada o salida del vehículo.
+// Edge Function: send-whatsapp (proveedor: Twilio)
+//
+// Envía un mensaje de WhatsApp al cliente usando la API REST de Twilio.
+// Misma interfaz que la versión anterior — los clientes no cambian.
 //
 // Variables de entorno requeridas (supabase secrets set ...):
-//   WHATSAPP_ACCESS_TOKEN     - token permanente del sistema
-//   WHATSAPP_PHONE_NUMBER_ID  - ID del número remitente
+//   TWILIO_ACCOUNT_SID       - AC...
+//   TWILIO_AUTH_TOKEN        - token de la cuenta
+//   TWILIO_WHATSAPP_FROM     - p.ej. "whatsapp:+14155238886" (sandbox) o
+//                              "whatsapp:+57301..." (número propio aprobado)
 //
 // Body esperado:
 //   {
@@ -14,12 +17,11 @@
 //     "parkingName": "Parqueadero Central",
 //     "licensePlate": "ABC123",
 //     "time": "2026-05-21T15:30:00Z",
-//     "amount": 12000        // solo en "exit"
+//     "amount": 12000,        // solo en "exit"
+//     "currency": "COP"       // opcional
 //   }
 // =============================================================================
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
-
-const WHATSAPP_API = 'https://graph.facebook.com/v20.0';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -38,10 +40,14 @@ interface Payload {
   currency?: string;
 }
 
-function normalizePhone(raw: string): string {
-  // E.164 sin '+' para la API de WhatsApp
-  const digits = raw.replace(/[^\d]/g, '');
-  return digits;
+function normalizePhoneE164(raw: string): string {
+  // Twilio espera E.164 con '+'. Si entran 10 dígitos, asumimos Colombia (+57).
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('+')) return '+' + trimmed.slice(1).replace(/[^\d]/g, '');
+  const digits = trimmed.replace(/[^\d]/g, '');
+  if (digits.length === 10) return `+57${digits}`;
+  if (digits.startsWith('57')) return `+${digits}`;
+  return `+${digits}`;
 }
 
 function buildMessage(p: Payload): string {
@@ -79,11 +85,12 @@ serve(async (req: Request) => {
   }
 
   try {
-    const token = Deno.env.get('WHATSAPP_ACCESS_TOKEN');
-    const phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
-    if (!token || !phoneId) {
+    const sid = Deno.env.get('TWILIO_ACCOUNT_SID');
+    const token = Deno.env.get('TWILIO_AUTH_TOKEN');
+    const from = Deno.env.get('TWILIO_WHATSAPP_FROM');
+    if (!sid || !token || !from) {
       return json(
-        { ok: false, error: 'WhatsApp no está configurado en el servidor' },
+        { ok: false, error: 'WhatsApp (Twilio) no está configurado en el servidor' },
         500,
       );
     }
@@ -94,31 +101,40 @@ serve(async (req: Request) => {
     }
 
     const message = buildMessage(payload);
-    const to = normalizePhone(payload.to);
+    const to = `whatsapp:${normalizePhoneE164(payload.to)}`;
+    // 'from' ya viene con el prefijo 'whatsapp:' en el secret
+    const fromNumber = from.startsWith('whatsapp:') ? from : `whatsapp:${from}`;
 
-    const r = await fetch(`${WHATSAPP_API}/${phoneId}/messages`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        recipient_type: 'individual',
-        to,
-        type: 'text',
-        text: { preview_url: false, body: message },
-      }),
+    const body = new URLSearchParams({
+      To: to,
+      From: fromNumber,
+      Body: message,
     });
+
+    const r = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Basic ' + btoa(`${sid}:${token}`),
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body,
+      },
+    );
 
     const data = await r.json();
     if (!r.ok) {
       return json(
-        { ok: false, error: data?.error?.message ?? 'WhatsApp API error', data },
+        {
+          ok: false,
+          error: data?.message ?? 'Twilio API error',
+          code: data?.code,
+        },
         r.status,
       );
     }
-    return json({ ok: true, messageId: data?.messages?.[0]?.id ?? null });
+    return json({ ok: true, messageId: data?.sid ?? null, status: data?.status });
   } catch (err) {
     return json({ ok: false, error: (err as Error).message }, 500);
   }

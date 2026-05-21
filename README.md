@@ -9,7 +9,7 @@ Aplicación completa para administrar parqueaderos de autos y motos, con notific
 | **App móvil** (iOS + Android) | Expo (React Native) + TypeScript | `mobile/` |
 | **App web** | Next.js 14 + Tailwind CSS | `web/` |
 | **Backend / DB** | Supabase (Postgres + Auth + Edge Functions) | `supabase/` |
-| **Mensajería** | WhatsApp Cloud API (Meta) | `supabase/functions/send-whatsapp` |
+| **Mensajería** | Twilio WhatsApp API | `supabase/functions/send-whatsapp` |
 
 ## Características
 
@@ -38,12 +38,16 @@ Aplicación completa para administrar parqueaderos de autos y motos, con notific
    # En el SQL Editor de Supabase, pegar el contenido de:
    supabase/migrations/001_initial_schema.sql
    ```
-3. Desplegar la Edge Function de WhatsApp:
+3. Desplegar las Edge Functions:
    ```bash
    cd supabase
    supabase functions deploy send-whatsapp
-   supabase secrets set WHATSAPP_ACCESS_TOKEN=...
-   supabase secrets set WHATSAPP_PHONE_NUMBER_ID=...
+   supabase functions deploy create-operator
+   supabase functions deploy delete-operator
+   supabase secrets set TWILIO_ACCOUNT_SID=AC...
+   supabase secrets set TWILIO_AUTH_TOKEN=...
+   supabase secrets set TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+   supabase secrets set SUPABASE_SERVICE_ROLE_KEY=...
    ```
 4. App móvil:
    ```bash

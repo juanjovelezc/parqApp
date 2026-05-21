@@ -40,17 +40,18 @@ En **Authentication → URL Configuration**:
 - `Site URL`: `http://localhost:3000`
 - Redirect URLs: agrega `parqapp://` (para la app móvil).
 
-## 4. WhatsApp Cloud API (Meta)
+## 4. WhatsApp via Twilio
 
-1. Crea una **App** en [https://developers.facebook.com](https://developers.facebook.com).
-2. Agrega el producto **WhatsApp**.
-3. Obtén:
-   - `WHATSAPP_PHONE_NUMBER_ID` (en la sección API Setup)
-   - **Access Token permanente** (mediante "System User" + token sin expiración)
-4. Si vas a usar texto libre, asegúrate de que el cliente te haya escrito antes (ventana de 24h) **o** usa plantillas aprobadas.
-5. En modo desarrollo, agrega los números de prueba en el panel.
+1. Crea cuenta gratuita en [https://www.twilio.com](https://www.twilio.com).
+2. Ve a **Messaging → Try it out → Send a WhatsApp message**.
+3. Copia:
+   - **Account SID** (en el Console)
+   - **Auth Token** (en el Console)
+   - **WhatsApp From**: `whatsapp:+14155238886` (sandbox compartido)
+4. Apunta el **join code** del sandbox (ej. `join silver-dog`).
+5. Cada celular que vaya a recibir mensajes debe enviar ese join code al `+1 415 523 8886` una vez. A partir de ahí Twilio les envía mensajes sin más configuración.
 
-Alternativa más sencilla: **Twilio WhatsApp Sandbox** — cambia el endpoint en `supabase/functions/send-whatsapp/index.ts`.
+Para producción: registra un **WhatsApp Sender** propio en el console de Twilio (te lleva por el trámite de aprobación con Meta) y cambia `TWILIO_WHATSAPP_FROM` al número aprobado.
 
 ## 5. Desplegar Edge Function
 
@@ -64,8 +65,9 @@ supabase link --project-ref <tu-project-ref>
 supabase functions deploy send-whatsapp
 supabase functions deploy create-operator
 supabase functions deploy delete-operator
-supabase secrets set WHATSAPP_ACCESS_TOKEN=EAAxxxxxxxx
-supabase secrets set WHATSAPP_PHONE_NUMBER_ID=1234567890
+supabase secrets set TWILIO_ACCOUNT_SID=AC...
+supabase secrets set TWILIO_AUTH_TOKEN=...
+supabase secrets set TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
 supabase secrets set SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
 ```
 
@@ -78,6 +80,8 @@ supabase functions invoke send-whatsapp --body '{
   "licensePlate":"ABC123",
   "time":"2026-05-21T15:00:00Z"
 }'
+# Importante: el número de prueba debió haber enviado el join code del
+# sandbox al +1 415 523 8886 antes. Si no, Twilio responde con error 63007.
 ```
 
 ## 6. App web (Next.js)

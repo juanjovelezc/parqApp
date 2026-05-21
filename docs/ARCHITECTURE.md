@@ -26,8 +26,8 @@
               │  └─────────────────┘    │
               │  ┌─────────────────┐    │
               │  │  Edge Functions │    │
-              │  │  send-whatsapp  │────┼──► WhatsApp Cloud API
-              │  │  create-operator│    │       (Meta)
+              │  │  send-whatsapp  │────┼──► Twilio WhatsApp API
+              │  │  create-operator│    │
               │  │  delete-operator│    │
               │  └─────────────────┘    │
               └─────────────────────────┘
@@ -51,7 +51,7 @@
 - **Autorización** vía RLS por `auth.uid()`. Una operación sin sesión válida es rechazada en SQL.
 - **Biometría móvil** con `expo-local-authentication`. Las credenciales se guardan en Keychain (iOS) / Keystore (Android) cifradas y con `requireAuthentication: true` para liberarlas.
 - **Headers de seguridad web** (HSTS, CSP-lite, X-Frame-Options) configurados en `next.config.js`.
-- **Secrets** (`WHATSAPP_ACCESS_TOKEN`) viven solo como `supabase secrets` — nunca llegan al cliente.
+- **Secrets** (`TWILIO_AUTH_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`) viven solo como `supabase secrets` — nunca llegan al cliente.
 - **Validación**: placas, teléfonos y montos se sanean antes de insertar.
 - **Concurrencia**: el índice único parcial sobre `(parking_lot_id, license_plate) WHERE status='inside'` impide registrar dos veces el mismo vehículo si dos operarios lo intentan al mismo tiempo.
 
